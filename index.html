@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plánovač vrhu – kalkulačka březosti feny</title>
+<meta name="description" content="Zadejte datum krytí a dostanete termín porodu a kompletní harmonogram březosti a odchovu štěňat. Export do kalendáře.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #f6f3ee; --card: #fff; --ink: #1f2430; --muted: #687083; --line: #e6e1d8; --accent: #c2603a; --accent-soft: #f8e4da; --green: #2f7d57; --green-soft: #e1f1e8; --blue: #3a6ec2; --blue-soft: #e1eaf8; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; }
+  h1, h2 { font-family: Fraunces, Georgia, serif; }
+  .wrap { width: min(980px, 92%); margin: 0 auto; }
+  header { padding: 3.5rem 0 2rem; text-align: center; }
+  header .badge { display: inline-block; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: .8rem; padding: .3rem .8rem; border-radius: 99px; margin-bottom: 1rem; }
+  header h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; }
+  header p { color: var(--muted); max-width: 36rem; margin: .8rem auto 0; }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 1.6rem; box-shadow: 0 10px 30px rgba(31,36,48,.05); }
+  .inputs { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 1rem; align-items: end; }
+  label { display: grid; gap: .35rem; font-size: .85rem; font-weight: 600; }
+  input, select { font: inherit; padding: .75rem .9rem; border: 1.5px solid var(--line); border-radius: 12px; background: #fbfaf8; width: 100%; }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+  .summary { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 1rem; margin: 1.4rem 0; }
+  .big { background: linear-gradient(135deg, var(--accent), #a54b2b); color: #fff; border-radius: 20px; padding: 1.5rem; }
+  .big small { opacity: .85; font-weight: 500; }
+  .big b { display: block; font-family: Fraunces, serif; font-size: 2rem; margin: .2rem 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 1.5rem; }
+  .stat small { color: var(--muted); font-weight: 500; }
+  .stat b { display: block; font-family: Fraunces, serif; font-size: 1.6rem; margin-top: .2rem; }
+  .progress { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: .7rem; }
+  .progress i { display: block; height: 100%; background: var(--green); border-radius: 99px; transition: width .4s ease; }
+
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 2rem 0 1rem; }
+  .toolbar h2 { font-size: 1.6rem; }
+  .filters { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .chip { border: 1.5px solid var(--line); background: var(--card); padding: .4rem .85rem; border-radius: 99px; font: inherit; font-size: .85rem; cursor: pointer; }
+  .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .actions { display: flex; gap: .5rem; }
+  .btn { font: inherit; font-weight: 600; font-size: .9rem; padding: .6rem 1rem; border-radius: 12px; border: 0; cursor: pointer; background: var(--ink); color: #fff; }
+  .btn.alt { background: var(--card); color: var(--ink); border: 1.5px solid var(--line); }
+
+  .timeline { position: relative; padding-left: 2rem; }
+  .timeline::before { content: ""; position: absolute; left: 9px; top: .5rem; bottom: .5rem; width: 2px; background: var(--line); }
+  .ev { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 1rem 1.2rem; margin-bottom: .8rem; display: grid; grid-template-columns: 120px 1fr auto; gap: 1rem; align-items: center; }
+  .ev::before { content: ""; position: absolute; left: -2rem; top: 50%; transform: translate(2px, -50%); width: 16px; height: 16px; border-radius: 50%; background: var(--card); border: 3px solid var(--c, var(--accent)); }
+  .ev.done { opacity: .55; }
+  .ev.done::before { background: var(--c, var(--accent)); }
+  .ev.next { border-color: var(--c, var(--accent)); box-shadow: 0 0 0 3px var(--cs, var(--accent-soft)); }
+  .ev .date { font-weight: 600; }
+  .ev .date small { display: block; color: var(--muted); font-weight: 500; font-size: .8rem; }
+  .ev h3 { font-size: 1rem; }
+  .ev p { color: var(--muted); font-size: .9rem; }
+  .pill { font-size: .75rem; font-weight: 600; padding: .25rem .65rem; border-radius: 99px; background: var(--cs); color: var(--c); white-space: nowrap; }
+  .t-brez { --c: var(--accent); --cs: var(--accent-soft); }
+  .t-porod { --c: #b23a5e; --cs: #f7dde5; }
+  .t-odchov { --c: var(--green); --cs: var(--green-soft); }
+  .t-admin { --c: var(--blue); --cs: var(--blue-soft); }
+
+  .note { margin: 2rem 0; font-size: .85rem; color: var(--muted); background: #fff8e6; border: 1px solid #f0dfae; border-radius: 14px; padding: 1rem 1.2rem; }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 2rem 0 3rem; }
+  footer a { color: var(--accent); }
+
+  @media (max-width: 760px) {
+    .inputs, .summary { grid-template-columns: 1fr; }
+    .ev { grid-template-columns: 1fr; gap: .3rem; }
+    .pill { justify-self: start; }
+  }
+  @media print {
+    body { background: #fff; }
+    .inputs, .filters, .actions, footer, .note { display: none; }
+    .panel, .ev, .stat { box-shadow: none; break-inside: avoid; }
+    .big { color: #000; background: none; border: 2px solid #000; }
+  }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <span class="badge">🐶 Nástroj pro chovatele</span>
+  <h1>Plánovač vrhu</h1>
+  <p>Zadejte datum krytí a získejte termín porodu i kompletní harmonogram březosti a odchovu štěňat – s exportem do kalendáře.</p>
+</header>
+
+<main class="wrap">
+  <div class="panel inputs">
+    <label>Jméno feny<input id="name" placeholder="např. Amber" value="Amber"></label>
+    <label>Datum (prvního) krytí<input id="date" type="date"></label>
+    <label>Velikost plemene<select id="size">
+      <option value="small">Malé (do 10 kg)</option>
+      <option value="medium" selected>Střední (10–25 kg)</option>
+      <option value="large">Velké (nad 25 kg)</option>
+    </select></label>
+  </div>
+
+  <div class="summary">
+    <div class="big"><small>Očekávaný porod (63. den)</small><b id="due">–</b><small id="range">–</small></div>
+    <div class="stat"><small>Den březosti dnes</small><b id="day">–</b><div class="progress"><i id="bar" style="width:0"></i></div></div>
+    <div class="stat"><small>Odběr štěňat od</small><b id="pickup">–</b><small id="pickupNote"></small></div>
+  </div>
+
+  <div class="toolbar">
+    <h2>Harmonogram</h2>
+    <div class="filters" id="filters">
+      <button class="chip on" data-f="all">Vše</button>
+      <button class="chip" data-f="brez">Březost</button>
+      <button class="chip" data-f="porod">Porod</button>
+      <button class="chip" data-f="odchov">Odchov</button>
+      <button class="chip" data-f="admin">Papíry</button>
+    </div>
+    <div class="actions">
+      <button class="btn alt" onclick="window.print()">Tisk</button>
+      <button class="btn" id="ics">Do kalendáře (.ics)</button>
+    </div>
+  </div>
+
+  <div class="timeline" id="tl"></div>
+
+  <p class="note">Termíny jsou orientační a vycházejí z průměrné délky březosti 63 dní (běžně 58–68 dní od krytí). Očkování, odčervení a vyšetření vždy konzultujte se svým veterinářem a postupujte podle řádu svého chovatelského klubu.</p>
+</main>
+
+<footer>Vytvořil <a href="https://webyprochovatele.cz">webyprochovatele.cz</a> · weby pro chovatelské stanice</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const DAY = 864e5;
+const fmt = d => d.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' });
+const fmtW = d => d.toLocaleDateString('cs-CZ', { weekday: 'long' });
+const add = (d, n) => new Date(d.getTime() + n * DAY);
+const today = () => { const t = new Date(); t.setHours(0,0,0,0); return t; };
+
+// události: [den od krytí, kategorie, název, popis]  (porod = den 63)
+function plan(size) {
+  const pickup = size === 'small' ? 63 + 63 : 63 + 56; // 9 / 8 týdnů
+  return [
+    [0,   'brez',  'Krytí', 'Zapište datum a případně druhé krytí po 48 hodinách.'],
+    [21,  'brez',  'Možné první příznaky', 'Změna chuti k jídlu, klidnější chování, zvětšené bradavky.'],
+    [28,  'brez',  'Ultrazvuk', 'Potvrzení březosti u veterináře (ideálně 25.–30. den).'],
+    [35,  'brez',  'Přechod na krmivo pro štěňata', 'Postupně navyšujte dávku, fena potřebuje více energie.'],
+    [45,  'brez',  'RTG – počet štěňat', 'Od 45. dne jsou vidět kostry, dobré vědět, kolik štěňat čekat.'],
+    [55,  'porod', 'Připravit porodní bednu', 'Nechte fenu, ať si na bednu zvykne. Připravte teploměr, ručníky, váhu.'],
+    [58,  'porod', 'Měření teploty 2× denně', 'Pokles teploty pod 37 °C obvykle znamená porod do 24 hodin.'],
+    [63,  'porod', 'Očekávaný porod', 'Mějte po ruce telefon na veterináře a zapisujte čas a váhu každého štěněte.'],
+    [63 + 3,  'admin',  'Nahlásit vrh', 'Ohlaste vrh poradci chovu / klubu podle jeho řádu.'],
+    [63 + 14, 'odchov', '1. odčervení štěňat', 'Ve 2 týdnech, dále každé 2 týdny (spolu s fenou).'],
+    [63 + 21, 'odchov', 'Začátek přikrmování', 'Kašovitá strava, štěňata začínají objevovat svět.'],
+    [63 + 28, 'odchov', '2. odčervení', 'Pokračujte v intervalu 14 dní.'],
+    [63 + 42, 'odchov', 'Očkování + 3. odčervení', 'Základní očkování v 6 týdnech dle doporučení veterináře.'],
+    [63 + 45, 'admin',  'Kontrola vrhu', 'Kontrola vrhu poradcem chovu dle řádu klubu.'],
+    [63 + 49, 'admin',  'Čipování a pasy', 'Štěňata musí být čipovaná před odběrem.'],
+    [63 + 56, 'odchov', '4. odčervení', 'Poslední odčervení před odchodem do nových domovů.'],
+    [pickup,  'admin',  'Odběr štěňat', 'Předejte smlouvu, očkovací průkaz, krmivo na první dny a kontakt.'],
+  ];
+}
+
+let events = [], filter = 'all';
+
+function render() {
+  const v = $('date').value;
+  if (!v) return;
+  const mating = new Date(v + 'T00:00:00');
+  const name = $('name').value.trim() || 'fena';
+  const size = $('size').value;
+  const due = add(mating, 63);
+  $('due').textContent = fmt(due);
+  $('range').textContent = `Nejčastěji ${fmt(add(mating, 58))} – ${fmt(add(mating, 68))} · ${fmtW(due)}`;
+
+  const dayN = Math.round((today() - mating) / DAY);
+  if (dayN < 0) { $('day').textContent = `za ${-dayN} dní`; $('bar').style.width = '0'; }
+  else if (dayN <= 63) { $('day').textContent = `${dayN}. den`; $('bar').style.width = (dayN / 63 * 100) + '%'; }
+  else { $('day').textContent = `štěňata ${dayN - 63} dní`; $('bar').style.width = '100%'; }
+
+  events = plan(size).map(([d, cat, title, desc]) => ({ date: add(mating, d), d, cat, title: title.replace('Krytí', `Krytí – ${name}`), desc }));
+  const pick = events[events.length - 1];
+  $('pickup').textContent = fmt(pick.date);
+  $('pickupNote').textContent = size === 'small' ? 've věku 9 týdnů' : 've věku 8 týdnů';
+
+  const t = today();
+  const nextIdx = events.findIndex(e => e.date >= t);
+  const labels = { brez: 'Březost', porod: 'Porod', odchov: 'Odchov', admin: 'Papíry' };
+  $('tl').innerHTML = events.map((e, i) => {
+    if (filter !== 'all' && e.cat !== filter) return '';
+    const cls = ['ev', 't-' + e.cat, e.date < t ? 'done' : '', i === nextIdx ? 'next' : ''].join(' ');
+    const a = e.d - 63;
+    const rel = e.d < 63 ? `${e.d}. den březosti` : a === 0 ? 'porod' : a % 7 === 0 ? `štěňata ${a / 7} týd.` : `${a}. den po porodu`;
+    return `<div class="${cls}"><div class="date">${fmt(e.date)}<small>${rel}</small></div><div><h3>${e.title}</h3><p>${e.desc}</p></div><span class="pill">${labels[e.cat]}</span></div>`;
+  }).join('');
+  try { localStorage.setItem('planovac', JSON.stringify({ v, name, size })); } catch (e) {}
+}
+
+function ics() {
+  if (!events.length) return;
+  const pad = n => String(n).padStart(2, '0');
+  const d8 = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  const esc = s => s.replace(/[,;\\]/g, m => '\\' + m);
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//webyprochovatele.cz//Planovac vrhu//CS', 'CALSCALE:GREGORIAN'];
+  events.forEach((e, i) => {
+    lines.push('BEGIN:VEVENT', `UID:${d8(e.date)}-${i}@planovac-vrhu`, `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${d8(e.date)}`, `DTEND;VALUE=DATE:${d8(add(e.date, 1))}`,
+      `SUMMARY:${esc('🐶 ' + e.title)}`, `DESCRIPTION:${esc(e.desc)}`, 'END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `vrh-${($('name').value || 'fena').toLowerCase()}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$('filters').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
+  filter = b.dataset.f; render();
+});
+['date', 'name', 'size'].forEach(id => $(id).addEventListener('input', render));
+$('ics').addEventListener('click', ics);
+
+// výchozí hodnoty
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem('planovac')); } catch (e) {}
+if (saved && saved.v) { $('date').value = saved.v; $('name').value = saved.name; $('size').value = saved.size; }
+else { const d = add(today(), -30); $('date').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+render();
+</script>
+</body>
+</html>
